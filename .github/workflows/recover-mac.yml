@@ -1,0 +1,91 @@
+name: Retry first release DMGs
+on:
+  push:
+    branches: [release/recover-6.2.0-fork.1]
+    paths: [.github/workflows/recover-mac.yml]
+permissions:
+  contents: read
+env:
+  ORG_GRADLE_PROJECT_releaseTag: v6.2.0-fork.1
+  ORG_GRADLE_PROJECT_releaseRun: 1
+  GH_REPO: NnicanBuak/spotube
+  TAG: v6.2.0-fork.1
+jobs:
+  build-macos:
+    permissions:
+      contents: write
+    name: macOS Desktop (${{ matrix.name }})
+    timeout-minutes: 120
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: apple-silicon
+            os: macos-15
+            artifact: macos-dmg
+          - name: intel
+            os: macos-15-intel
+            artifact: macos-dmg-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 07a5ce33b4d36770e3e05c0ee3bbdab4f832f960
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.99.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Cache GraalVM toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/nucleus/graalvm
+          key: graalvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: graalvm-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Package DMG
+        env:
+          # Nucleus lists GraalVM CE releases via the GitHub API; unauthenticated calls hit the 60/hour limit
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The free Apple silicon runner has 3 cores / 7 GB. With the default 4g Gradle + 3g Kotlin daemons idling,
+        # native-image only gets ~3 GB and spends ~40% of its time in GC (47 min build vs ~15 on Linux).
+        # A single-use daemon with a smaller heap and in-process Kotlin compilation leaves the RAM to it.
+        run: >
+          ./gradlew :composeApp:packageGraalvmDmg
+          --no-daemon
+          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+          -Pkotlin.compiler.execution.strategy=in-process
+          -Pnightly=false
+          -PbuildNumber=1
+
+      - name: Rename macOS artifact
+        run: |
+          DMG_FILE=$(find composeApp/build/compose/binaries/main/graalvm-dmg -maxdepth 1 -name "*.dmg" -type f | head -1)
+          cp "$DMG_FILE" Spotube-macos-${{ matrix.name }}.dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: Spotube-macos-${{ matrix.name }}.dmg
+
+
+
+      - name: Attach verified DMG to first release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg="Spotube-macos-${{ matrix.name }}.dmg"
+          hdiutil verify "$dmg"
+          gh release upload "$TAG" "$dmg" --clobber
