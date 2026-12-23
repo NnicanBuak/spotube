@@ -39,7 +39,7 @@ on:
           - beta
           - nightly
       platform:
-        description: 'Platform (all excludes macOS; select macos explicitly for both Mac architectures)'
+        description: 'Platform (all includes both Mac architectures)'
         required: true
         type: choice
         default: 'all'
@@ -174,6 +174,18 @@ jobs:
           if [[ "${ORG_GRADLE_PROJECT_testApkSigning:-}" == true ]]; then suffix="-test"; fi
           if [[ "$APK_FILE" == *-unsigned.apk ]]; then suffix="-unsigned"; fi
           cp "$APK_FILE" "Spotube-android-all-arch$suffix.apk"
+
+      - name: Include installable test copy when the release key is unavailable
+        if: hashFiles('Spotube-android-all-arch-unsigned.apk') != ''
+        run: |
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          key="$RUNNER_TEMP/test.p12"
+          export TEST_PASSWORD=$(openssl rand -hex 24)
+          keytool -genkeypair -alias test -keystore "$key" -storepass:env TEST_PASSWORD \
+            -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Spotube Fork Test"
+          "$signer" sign --ks "$key" --ks-pass env:TEST_PASSWORD \
+            --out Spotube-android-all-arch-test.apk Spotube-android-all-arch-unsigned.apk
+          "$signer" verify Spotube-android-all-arch-test.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -472,7 +484,7 @@ jobs:
   build-macos:
     name: macOS Desktop (${{ matrix.name }})
     needs: validate-inputs
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.platform == 'macos' }}
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'macos' }}
     timeout-minutes: 120
     runs-on: ${{ matrix.os }}
     strategy:
@@ -689,6 +701,15 @@ jobs:
       - name: Download all artifacts
         uses: actions/download-artifact@v8
 
+      - name: Check complete release set
+        if: inputs.platform == 'all'
+        run: |
+          for file in android-apk/*.apk linux-deb{,-arm64}/*.deb linux-rpm{,-arm64}/*.rpm \
+            linux-appimage{,-arm64}/*.AppImage linux-tarball{,-arm64}/*.tar.xz \
+            windows-exe/*.exe macos-dmg{,-intel}/*.dmg ios-ipa/*.ipa; do
+            test -s "$file" || { echo "::error::Missing package $file"; exit 1; }
+          done
+
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
@@ -700,7 +721,7 @@ jobs:
           # A single platform build only replaces that platform's assets (same file names are overwritten),
           # so leave the existing release's name alone
           name: ${{ inputs.platform == 'all' && steps.vars.outputs.release_name || '' }}
-          # No body/body_path: the release notes are written by hand and must never be overwritten
+          body: ${{ github.ref_name == 'v6.2.0-fork.1' && 'Первый выпуск форка на базе Spotube 6.2.0. Обновлены навигация, шрифт, иконки и отображение текста песен. Перенос интерфейса ещё не завершён. Android — файл -test.apk подписан временным ключом, при смене ключа потребуется переустановка с потерей локальных данных. Файл -unsigned.apk требует собственной подписи. iOS — IPA для самостоятельной подписи.' || '' }}
           draft: ${{ steps.vars.outputs.is_draft }}
           prerelease: ${{ steps.vars.outputs.is_prerelease }}
           files: |
@@ -714,6 +735,6 @@ jobs:
             linux-appimage-arm64/*.AppImage
             linux-tarball-arm64/*.tar.xz
             windows-exe/*.exe
-            ${{ needs.build-macos.result == 'success' && 'macos-dmg/*.dmg' || '' }}
-            ${{ needs.build-macos.result == 'success' && 'macos-dmg-intel/*.dmg' || '' }}
+            macos-dmg/*.dmg
+            macos-dmg-intel/*.dmg
             ios-ipa/*.ipa
