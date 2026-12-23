@@ -1,0 +1,14 @@
+name: Test fork 32b4174c
+on:
+  push:
+    branches: [check/build-32b4174c]
+    paths: [.github/workflows/check-fork-build.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/spotube-release-binary.yml
+    with:
+      platform: all
+      release_type: stable
+      dry_run: true
