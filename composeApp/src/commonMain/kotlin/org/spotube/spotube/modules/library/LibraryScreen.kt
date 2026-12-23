@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
+import org.spotube.spotube.core.ui.theming.AppTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composeunstyled.Text
 import com.composeunstyled.currentWindowWidthBreakpoint
@@ -202,13 +204,17 @@ fun LibraryScreen(libraryState: LibraryState = koinInject()) {
 private fun LibraryTabs(state: LibraryToolbarUiState, onTabSelected: (LibraryTab) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         items(LibraryTab.entries) { tab ->
             MillenniumButton(
                 onClick = { onTabSelected(tab) },
+                padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                minSize = DpSize(48.dp, 40.dp),
+                textStyle = AppTheme.typography.labelLarge,
                 style = if (state.currentTab == tab) MillenniumButtonStyle.Primary else MillenniumButtonStyle.Secondary
-            ) { Text(stringResource(tab.titleResource)) }
+            ) { Text(stringResource(tab.titleResource), maxLines = 1) }
         }
     }
 }

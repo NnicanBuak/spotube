@@ -48,6 +48,11 @@ plugins {
 
 val bundleId = "org.spotube.spotube"
 val version = "6.2.0"
+val forkId = "io.github.nnicanbuak.spotube"
+val releaseTag = providers.gradleProperty("releaseTag").orNull?.takeIf { it.isNotBlank() }
+require(releaseTag == null || releaseTag.startsWith("v$version-fork.")) {
+    "Use v$version-fork.N for this upstream version"
+}
 // Set to N to release <version>-beta.N (same app id, icons and name as stable); null for a plain stable release.
 // Installer metadata (packageVersion) must stay numeric, so it keeps using plain `version`.
 val betaNumber: Int? = null
@@ -83,9 +88,16 @@ val isProductionBuild = providers.gradleProperty("production").map { it.toBoolea
 )
 val targetName = "Spotube"
 val homePageUrl = "https://spotube.org"
-val repositoryUrl = "https://github.com/team-spotube/spotube"
-val appVersionName = if (betaNumber != null) "$version-beta.$betaNumber" else version
-val appBuildNumber = if (isNightly) nightlyBuildNumber else buildNumber
+val repositoryUrl = "https://github.com/NnicanBuak/spotube"
+val upstreamVersion = if (betaNumber != null) "$version-beta.$betaNumber" else version
+val appVersionName = releaseTag?.removePrefix("v") ?: "$upstreamVersion-dev.$nightlyBuildNumber"
+// Both automatic channels use the same workflow counter, above the upstream version codes.
+val releaseRun = providers.gradleProperty("releaseRun").orNull?.toIntOrNull()
+val appBuildNumber = when {
+    isNightly -> nightlyBuildNumber
+    releaseRun != null -> 1_000_000 + releaseRun
+    else -> buildNumber
+}
 val appRepositoryUrl = repositoryUrl
 // CI reads the release version from here instead of scraping this file.
 tasks.register("printVersion") {
@@ -388,7 +400,7 @@ android {
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     defaultConfig {
-        applicationId = bundleId
+        applicationId = forkId
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appBuildNumber
@@ -467,10 +479,10 @@ nucleus.application {
     )
 
     nativeDistributions {
-        packageName = bundleId
+        packageName = forkId
         // User-facing name (.app bundle, DMG productName, Launchpad/Dock); packageName above is the reverse-DNS id.
         // The GraalVM DMG task reads only appName ?: packageName, not macOS.packageName
-        appName = if (isNightly) "Spotube Nightly" else "Spotube"
+        appName = if (isNightly) "Spotube Fork Nightly" else "Spotube Fork"
         packageVersion = version
         licenseFile = project.file("../LICENSE")
 
@@ -545,7 +557,7 @@ nucleus.application {
 
         macOS {
             iconFile.set(project.file("$desktopIconDir/icon.icns"))
-            bundleID = if (isNightly) "$bundleId.nightly" else bundleId
+            bundleID = if (isNightly) "$forkId.nightly" else forkId
             dockName = appName
             notarization {
 

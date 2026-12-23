@@ -58,7 +58,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -90,6 +89,8 @@ import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.modules.support.LocalSupportPrompt
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxHeart2
+import org.spotube.spotube.resources.iconsax.IconsaxSetting2
+import spotube.composeapp.generated.resources.settings_screen_title
 import org.spotube.spotube.resources.iconsax.IconsaxMirroringScreen
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -100,10 +101,8 @@ import spotube.composeapp.generated.resources.home_title_browse
 import spotube.composeapp.generated.resources.jam_screen_title
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import org.jetbrains.compose.resources.Font
 import org.spotube.millennium.adaptive.WindowBreakpoints
 import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
-import spotube.composeapp.generated.resources.cookie_regular
 
 @Composable
 fun HomeScreen(viewModel: HomeScreenViewModel) {
@@ -160,9 +159,7 @@ fun HomeScreen(viewModel: HomeScreenViewModel) {
                     Text(
                         "Spotube",
                         style = AppTheme.typography.headlineLarge.copy(
-                            fontFamily = FontFamily(
-                                listOf(Font(Res.font.cookie_regular, weight = FontWeight.Normal))
-                            )
+                            fontWeight = FontWeight.ExtraBold
                         ),
                         color = AppTheme.colors.onSurface
                     )
@@ -189,6 +186,15 @@ fun HomeScreen(viewModel: HomeScreenViewModel) {
                         AppIcon(
                             imageVector = Iconsax.IconsaxSoundTwotone,
                             contentDescription = stringResource(Res.string.jam_screen_title)
+                        )
+                    }
+                    MillenniumIconButton(
+                        onClick = { navigationCommands.navigateTo(Routes.Settings) },
+                        style = MillenniumIconButtonStyle.Quiet
+                    ) {
+                        AppIcon(
+                            imageVector = Iconsax.IconsaxSetting2,
+                            contentDescription = stringResource(Res.string.settings_screen_title)
                         )
                     }
                     val supportLabel = stringResource(Res.string.support_button_label)

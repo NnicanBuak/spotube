@@ -27,7 +27,7 @@
 
     <!-- Library toolbar -->
     <string name="library_screen_title">Моя медиатека</string>
-    <string name="library_toolbar_compact_title">Медиатека</string>
+    <string name="library_toolbar_compact_title">Моя музыка</string>
     <string name="library_tab_playlists">Плейлисты</string>
     <string name="library_tab_albums">Альбомы</string>
     <string name="library_tab_artists">Исполнители</string>
@@ -894,7 +894,7 @@
     <string name="plugin_install_release_notes">Примечания к выпуску</string>
 
     <!-- App navigation -->
-    <string name="nav_home">Главная</string>
+    <string name="nav_home">Главное</string>
     <string name="nav_search">Поиск</string>
     <string name="nav_group_on_device">На устройстве</string>
     <string name="nav_group_connect">Подключения</string>

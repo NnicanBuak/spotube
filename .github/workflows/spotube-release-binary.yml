@@ -4,6 +4,29 @@ name: Release
 # until Gobley supports Cargo 1.100+'s new layout.
 
 on:
+  workflow_call:
+    inputs:
+      release_type:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      dry_run:
+        type: boolean
+        default: false
+      debug_ssh:
+        type: boolean
+        default: false
+    secrets:
+      KEYSTORE:
+        required: false
+      KEYSTORE_PASSWORD:
+        required: false
+      KEYSTORE_KEY_ALIAS:
+        required: false
+      KEYSTORE_KEY_PASSWORD:
+        required: false
   workflow_dispatch:
     inputs:
       release_type:
@@ -39,6 +62,11 @@ on:
         type: boolean
         default: false
 
+# Use the tag for all Gradle targets, including the Gradle phase run by Xcode.
+env:
+  ORG_GRADLE_PROJECT_releaseRun: ${{ github.event_name == 'push' && github.run_number || '' }}
+  ORG_GRADLE_PROJECT_releaseTag: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
+
 # Read-only by default; only create-release gets write access
 permissions:
   contents: read
@@ -53,6 +81,16 @@ jobs:
     name: Validate Inputs
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+      - name: Check upstream version
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        run: |
+          base=${GITHUB_REF_NAME#v}
+          grep -Fxq "val version = \"${base%%-fork.*}\"" composeApp/build.gradle.kts || {
+            echo "::error::Tag must match the upstream version in composeApp/build.gradle.kts"
+            exit 1
+          }
       - name: Single platform builds are nightly only
         if: ${{ inputs.platform != 'all' && inputs.release_type != 'nightly' }}
         run: |
@@ -83,19 +121,20 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Decode keystore
+      - name: Configure Android signing
         env:
           KEYSTORE: ${{ secrets.KEYSTORE }}
-        run: |
-          echo "$KEYSTORE" | base64 --decode > "${{ github.workspace }}/composeApp/upload-keystore.jks"
-
-      - name: Configure Android signing
-        working-directory: composeApp
-        env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
           KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
         run: |
+          if [[ -z "$KEYSTORE$KEYSTORE_PASSWORD$KEYSTORE_KEY_ALIAS$KEYSTORE_KEY_PASSWORD" ]]; then
+            echo "::warning::No Android signing secrets. The unsigned APK needs signing before installation."
+            exit 0
+          fi
+          : "${KEYSTORE:?}" "${KEYSTORE_PASSWORD:?}" "${KEYSTORE_KEY_ALIAS:?}" "${KEYSTORE_KEY_PASSWORD:?}"
+          cd composeApp
+          printf '%s' "$KEYSTORE" | base64 --decode > upload-keystore.jks
           cat >> local.properties <<EOF
           release.signing.storeFile=${{ github.workspace }}/composeApp/upload-keystore.jks
           release.signing.storePassword=${KEYSTORE_PASSWORD}
@@ -114,13 +153,15 @@ jobs:
       - name: Rename APK
         run: |
           APK_FILE=$(find composeApp/build/outputs/apk -path "*elease*" -name "*.apk" -type f | head -1)
-          cp "$APK_FILE" Spotube-android-all-arch.apk
+          suffix=""
+          if [[ "$APK_FILE" == *-unsigned.apk ]]; then suffix="-unsigned"; fi
+          cp "$APK_FILE" "Spotube-android-all-arch$suffix.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: android-apk
-          path: Spotube-android-all-arch.apk
+          path: Spotube-android-all-arch*.apk
 
       - name: Setup tmate session on failure
         if: ${{ inputs.debug_ssh && failure() }}
@@ -526,6 +567,11 @@ jobs:
       # Unsigned on purpose: there is no Apple developer account in CI. The IPA is meant for sideloading
       # (AltStore, Sideloadly, ...), which re-signs it with the user's own certificate.
       # The Gradle build phase inside Xcode reads these as project properties.
+      - name: Read iOS marketing version
+        run: |
+          version=$(./gradlew -q :composeApp:printVersion)
+          echo "IOS_VERSION=${version%%-*}" >> "$GITHUB_ENV"
+
       - name: Build unsigned app
         env:
           ORG_GRADLE_PROJECT_nightly: ${{ inputs.release_type == 'nightly' }}
@@ -538,6 +584,8 @@ jobs:
           -sdk iphoneos
           -destination 'generic/platform=iOS'
           -derivedDataPath build/ios
+          MARKETING_VERSION="$IOS_VERSION"
+          CURRENT_PROJECT_VERSION="${{ github.run_number }}"
           CODE_SIGNING_ALLOWED=NO
           CODE_SIGNING_REQUIRED=NO
           CODE_SIGN_IDENTITY=""
@@ -595,11 +643,21 @@ jobs:
         run: |
           if [ "${{ inputs.release_type }}" != "nightly" ]; then
             chmod +x gradlew
-            # printVersion includes the -beta.N suffix when betaNumber is set in build.gradle.kts
+            # printVersion also includes any beta suffix supplied by the tag.
             VERSION=$(./gradlew -q :composeApp:printVersion)
             TAG="v${VERSION}"
-            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
-            echo "is_draft=true" >> "$GITHUB_OUTPUT"
+            prerelease=false
+            if [[ "${{ inputs.release_type }}" == upstream ]]; then
+              prerelease=true
+            elif [[ "$VERSION" == *-beta.* || "$VERSION" == *-dev.* ]]; then
+              prerelease=true
+            fi
+            if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$TAG" != "$GITHUB_REF_NAME" ]]; then
+              echo "::error::Compiled version does not match the pushed tag"
+              exit 1
+            fi
+            echo "is_prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+            echo "is_draft=${{ github.event_name == 'workflow_dispatch' }}" >> "$GITHUB_OUTPUT"
             echo "release_name=Spotube ${TAG}" >> "$GITHUB_OUTPUT"
           else
             TAG="nightly"

@@ -18,7 +18,7 @@
 package org.spotube.spotube.modules.shell
 
 import com.composeunstyled.LocalTextStyle
-import com.composeunstyled.Text
+import androidx.compose.ui.unit.dp
 import org.spotube.millennium.composables.MillenniumBottomNavigationBar
 import org.spotube.millennium.composables.MillenniumBottomNavigationItem
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -51,11 +51,12 @@ fun AppBottombar(
                     icon = {
                         AppIcon(
                             imageVector = tab.icon,
+                            size = 26.dp,
                             contentDescription = null,
                             tint = LocalTextStyle.current.color
                         )
                     },
-                    label = { Text(title) },
+                    label = null,
                     badge = if (tab.route == Routes.Library) {
                         libraryBadge
                     } else {

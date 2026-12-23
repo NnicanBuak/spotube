@@ -24,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Immutable
 
 /** Props of the screen-level slots (shell, screens, settings, lyrics). See AppSlots.kt for the recipe. */
@@ -206,7 +207,7 @@ object ScreensSlots {
             val base = b.typography.bodyMedium
             LyricsLineProps(
                 textStyle = when (st) {
-                    AppState.Selected -> base.copy(fontWeight = FontWeight.Bold, color = c.accent)
+                    AppState.Selected -> b.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, color = c.text)
                     AppState.Disabled -> base.copy(fontWeight = FontWeight.Normal, color = c.muted.copy(alpha = 0.55f))
                     else -> base.copy(fontWeight = FontWeight.Normal, color = c.muted)
                 },
@@ -228,8 +229,10 @@ object ScreensSlots {
         defaults = { b, st ->
             LyricsImmersiveLineProps(
                 textStyle = b.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = if (st == AppState.Selected) b.colors.accent else b.colors.text,
+                    fontSize = if (st == AppState.Selected) 28.sp else 20.sp,
+                    lineHeight = if (st == AppState.Selected) 36.sp else 28.sp,
+                    fontWeight = if (st == AppState.Selected) FontWeight.ExtraBold else FontWeight.Medium,
+                    color = b.colors.text,
                 ),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                 padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),

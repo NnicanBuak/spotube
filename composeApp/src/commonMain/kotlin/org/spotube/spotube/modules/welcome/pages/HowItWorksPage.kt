@@ -15,7 +15,6 @@ import com.composeunstyled.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.spotube.spotube.resources.iconsax.Iconsax
@@ -52,7 +51,7 @@ fun HowItWorksPage(modifier: Modifier = Modifier, contentPadding: Dp = 28.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(Res.string.welcome_guide_title),
-                style = AppTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif))
+                style = AppTheme.typography.headlineMedium)
             Text(
                 stringResource(Res.string.welcome_guide_subtitle),
                 style = AppTheme.typography.bodyLarge,

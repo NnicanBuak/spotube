@@ -11,9 +11,9 @@
 # Layout:
 #   spotube-linux-<version>-<arch>/
 #     app/                                              binary + the JDK/Skiko libraries it loads
-#     share/applications/org.spotube.spotube.desktop
-#     share/metainfo/org.spotube.spotube.metainfo.xml
-#     share/icons/hicolor/512x512/apps/org.spotube.spotube.png
+#     share/applications/io.github.nnicanbuak.spotube.desktop
+#     share/metainfo/io.github.nnicanbuak.spotube.metainfo.xml
+#     share/icons/hicolor/512x512/apps/io.github.nnicanbuak.spotube.png
 #     LICENSE
 set -euo pipefail
 
@@ -22,7 +22,7 @@ channel="${2:-stable}"
 out_dir="${3:-.}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-app_dir="${SPOTUBE_APP_DIR:-$root/composeApp/build/compose/binaries/main/graalvm-app/org.spotube.spotube}"
+app_dir="${SPOTUBE_APP_DIR:-$root/composeApp/build/compose/binaries/main/graalvm-app/io.github.nnicanbuak.spotube}"
 linux_dir="$root/composeApp/build/packaging/linux"
 
 case "$(uname -m)" in
@@ -53,9 +53,13 @@ dest="$staging/$name"
 mkdir -p "$dest/share/applications" "$dest/share/metainfo" "$dest/share/icons/hicolor/512x512/apps"
 cp -a "$app_dir" "$dest/app"
 rm -f "$dest/app/.complete"
-install -m644 "$linux_dir/org.spotube.spotube.desktop" "$dest/share/applications/"
-install -m644 "$linux_dir/org.spotube.spotube.metainfo.xml" "$dest/share/metainfo/"
-install -m644 "$root/composeApp/icons/$channel/icon.png" "$dest/share/icons/hicolor/512x512/apps/org.spotube.spotube.png"
+ln -s spotube "$dest/app/spotube-fork"
+sed -e 's/^Name=Spotube$/Name=Spotube Fork/' -e 's/^Exec=spotube /Exec=spotube-fork /' \
+  -e 's/^Icon=org.spotube.spotube$/Icon=io.github.nnicanbuak.spotube/' \
+  "$linux_dir/org.spotube.spotube.desktop" > "$dest/share/applications/io.github.nnicanbuak.spotube.desktop"
+sed 's/org[.]spotube[.]spotube/io.github.nnicanbuak.spotube/g' \
+  "$linux_dir/org.spotube.spotube.metainfo.xml" > "$dest/share/metainfo/io.github.nnicanbuak.spotube.metainfo.xml"
+install -m644 "$root/composeApp/icons/$channel/icon.png" "$dest/share/icons/hicolor/512x512/apps/io.github.nnicanbuak.spotube.png"
 install -m644 "$root/LICENSE" "$dest/LICENSE"
 
 mkdir -p "$out_dir"

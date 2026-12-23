@@ -72,7 +72,6 @@ import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 import org.spotube.spotube.resources.iconsax.IconsaxMusicDashboard
 import org.spotube.spotube.resources.iconsax.IconsaxMusicLibrary
 import org.spotube.spotube.resources.iconsax.IconsaxSearch
-import org.spotube.spotube.resources.iconsax.IconsaxSetting2
 import org.spotube.spotube.resources.iconsax.IconsaxSoundTwotone
 import org.spotube.spotube.resources.iconsax.User
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,7 +93,6 @@ import spotube.composeapp.generated.resources.nav_group_connect
 import spotube.composeapp.generated.resources.nav_group_on_device
 import spotube.composeapp.generated.resources.nav_home
 import spotube.composeapp.generated.resources.nav_search
-import spotube.composeapp.generated.resources.settings_screen_title
 
 interface NavigationItem {
     data class Tab<T : Any>(
@@ -152,8 +150,7 @@ val sidebarTabs = tabs + listOf(
     )
 )
 val bottombarTabs = tabs + listOf(
-    NavigationItem.Tab<Any>(Res.string.library_toolbar_compact_title, Iconsax.IconsaxMusicLibrary, Routes.Library),
-    NavigationItem.Tab(Res.string.settings_screen_title, Iconsax.IconsaxSetting2, Routes.Settings)
+    NavigationItem.Tab<Any>(Res.string.library_toolbar_compact_title, Iconsax.IconsaxMusicLibrary, Routes.Library)
 )
 
 @OptIn(KoinExperimentalAPI::class)

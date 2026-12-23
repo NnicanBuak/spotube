@@ -36,6 +36,15 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import org.jetbrains.compose.resources.Font
+import org.spotube.spotube.core.ui.theming.engine.phosphorIcons
+import spotube.composeapp.generated.resources.Res
+import spotube.composeapp.generated.resources.manrope_400
+import spotube.composeapp.generated.resources.manrope_500
+import spotube.composeapp.generated.resources.manrope_600
+import spotube.composeapp.generated.resources.manrope_700
+import spotube.composeapp.generated.resources.manrope_800
+
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -176,6 +185,32 @@ private fun style(
     fontWeight = weight
 )
 
+@Composable
+private fun CompiledTheme.withAppResources(dark: Boolean): CompiledTheme {
+    val family = FontFamily(
+        Font(Res.font.manrope_400, FontWeight(400)),
+        Font(Res.font.manrope_500, FontWeight(500)),
+        Font(Res.font.manrope_600, FontWeight(600)),
+        Font(Res.font.manrope_700, FontWeight(700)),
+        Font(Res.font.manrope_800, FontWeight(800)),
+    )
+    return remember(this, family, dark) {
+        val problems = linkedSetOf<String>()
+        val doc = parseThemeDocument(
+            """{"schema":"1.3.0","id":"spotube","name":"Spotube","tokens":{"type":{"family":"Manrope"}}}""",
+            problems
+        )
+        compileTheme(
+            doc = doc,
+            assets = ThemeAssets(fontFamilies = mapOf("Manrope" to family), icons = phosphorIcons),
+            env = ThemeEnv(dark = dark, compact = false),
+            baseColors = colors,
+            baseComponents = components,
+            parseProblems = problems
+        )
+    }
+}
+
 val AppDefaultTypography = AppTypography(
     displaySmall = style(36, 44),
     headlineLarge = style(32, 40),
@@ -292,11 +327,12 @@ fun SpotubeTheme(
         windowWidthDp < 600.dp
     } else false
 
-    val compiled = if (precompiled.needsLiveContext) {
+    val baseTheme = if (precompiled.needsLiveContext) {
         remember(precompiled, isDarkTheme, compact, liveContext) { precompiled.compileWith(isDarkTheme, compact, liveContext) }
     } else {
         precompiled.forAppearance(isDarkTheme)
     }
+    val compiled = if (precompiled.loaded == null) baseTheme.withAppResources(isDarkTheme) else baseTheme
     LaunchedEffect(compiled) {
         compiled.problems.forEach { println("[theme] $it") }
     }

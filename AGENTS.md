@@ -127,15 +127,14 @@
 ## Current testing reality
 - No committed `*Test*.kt` files; test tasks may run zero tests unless new tests are added.
 
-## Release workflow (`.github/workflows/release.yml`)
-- Triggered by `workflow_dispatch` with a `release_type` choice input (`stable` | `nightly`).
-- `prepare-deps` job checks out & publishes `kdroidFilter/ComposeNativeWebview` (compose-webview) to `mavenLocal`. The spotube gradle plugin and vlcj-bundler now come from Maven Central.
-- Build jobs per platform (Android, Linux, Windows, macOS), all `needs: prepare-deps`. Desktop jobs ship GraalVM native installers (`packageGraalvm{Deb,Rpm,Exe,Dmg}`, output in `composeApp/build/compose/binaries/main/graalvm-<format>/`), not jpackage/JVM ones.
-- **Stable**: reads `versionName` from `composeApp/build.gradle.kts`, tag = `v{version}`, draft release.
-- **Nightly**: builds with `-PversionName=nightly`, tag = `nightly` (updates existing), prerelease.
-- **Android signing**: decodes `secrets.KEYSTORE` (base64) → `composeApp/upload-keystore.jks`, writes signing config into `local.properties` from secrets.
+## Release workflows
+- `.github/workflows/version-release.yml` calls `spotube-release-binary.yml` for version tags and upstream integrations. Ordinary master pushes run only a source check. Local branch merges and squash commits without upstream ancestry do not publish.
+- Push `vX.Y.Z-fork.N` for a public release. X.Y.Z must match upstream. Original tags are ignored. Gradle gets the fork revision from the tag and the Android version code from 1,000,000 plus the workflow run number. Push release tags in version order.
+- Merging team-spotube/spotube master directly into master (including a fast-forward) publishes a prerelease tagged `v<project version>-dev.<run number>`. The merge must be the pushed head.
+- Manual dispatch still supports stable/beta drafts, nightly builds and dry runs. The reusable workflow builds Android, Linux (x86_64 and ARM64), Windows, macOS and iOS. Only the release job writes release assets.
+- Android signing uses Actions secrets KEYSTORE (base64), KEYSTORE_PASSWORD, KEYSTORE_KEY_ALIAS and KEYSTORE_KEY_PASSWORD. With none set, sign the unsigned APK before installation. Partial signing credentials fail the job. The iOS IPA requires re-signing.
 - macOS: `build-macos` is a matrix (native-image can't cross-compile): `Spotube-macos-apple-silicon.dmg` on `macos-latest` and `Spotube-macos-intel.dmg` on `macos-15-intel`. The Intel build is on borrowed time: GraalVM CE stopped shipping `macos-x64` after 25.0.1 (Nucleus picks the newest release that has an asset for the host, so Intel gets 25.0.1 while Apple silicon gets the latest), so once Nucleus needs JDK 26+ there is no Intel toolchain; and `macos-15-intel` is GitHub's last Intel image (retiring 2027). When either happens, drop the `intel` matrix entry, the `macos-dmg-intel` release file, the `macosX64` packaging artifact and the cask's `intel:` arch.
-- `create-release` job (depends on all builds) uses `softprops/action-gh-release@v2` to create the GitHub release with all artifacts attached.
+- `create-release` job (depends on all builds) uses `softprops/action-gh-release@v3` to create the GitHub release with all artifacts attached.
 
 ## Package managers (`packaging/`, `.github/workflows/spotube-publish-binary.yml`)
 - `packaging/<target>` (`linux`, `aur`, `flatpak`, `winget`, `chocolatey`, `homebrew`) holds JMustache templates (`*.mustache`) plus files copied as is. `:composeApp:renderPackaging<Target>` renders them into `composeApp/build/packaging/<target>` (`RenderPackagingTask` in buildSrc documents the template data). Never hand-write versions, checksums or release notes into these files.

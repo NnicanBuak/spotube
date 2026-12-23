@@ -1,0 +1,42 @@
+name: Version and upstream releases
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*.*.*-fork.*']
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.detect.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          channel=$(bash .github/scripts/release-source.sh)
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: source
+    if: needs.source.outputs.channel != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/spotube-release-binary.yml
+    with:
+      release_type: ${{ needs.source.outputs.channel }}
+      platform: all
+    secrets:
+      KEYSTORE: ${{ secrets.KEYSTORE }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+      KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
