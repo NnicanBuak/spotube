@@ -39,7 +39,7 @@ on:
           - beta
           - nightly
       platform:
-        description: 'Platform to build (nightly only; stable and beta always build everything)'
+        description: 'Platform (all excludes macOS; select macos explicitly for both Mac architectures)'
         required: true
         type: choice
         default: 'all'
@@ -91,10 +91,10 @@ jobs:
             echo "::error::Tag must match the upstream version in composeApp/build.gradle.kts"
             exit 1
           }
-      - name: Single platform builds are nightly only
-        if: ${{ inputs.platform != 'all' && inputs.release_type != 'nightly' }}
+      - name: Validate single platform selection
+        if: ${{ inputs.platform != 'all' && inputs.platform != 'macos' && inputs.release_type != 'nightly' }}
         run: |
-          echo "::error::Building a single platform is only supported for nightly releases"
+          echo "::error::Only macOS can be built separately outside nightly releases"
           exit 1
 
   build-android:
@@ -454,7 +454,7 @@ jobs:
   build-macos:
     name: macOS Desktop (${{ matrix.name }})
     needs: validate-inputs
-    if: ${{ inputs.platform == 'all' || inputs.platform == 'macos' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.platform == 'macos' }}
     timeout-minutes: 120
     runs-on: ${{ matrix.os }}
     strategy:
@@ -613,8 +613,8 @@ jobs:
 
   create-release:
     name: Create GitHub Release
-    # Skipped platform jobs count as skipped, not failed, so a single platform build still releases
-    if: ${{ !inputs.dry_run && !cancelled() && !contains(needs.*.result, 'failure') }}
+    # Standalone stable/beta Mac builds upload artifacts only to avoid incomplete releases.
+    if: ${{ !inputs.dry_run && (inputs.platform != 'macos' || inputs.release_type == 'nightly') && !cancelled() && !contains(needs.*.result, 'failure') }}
     needs:
       - validate-inputs
       - build-android
@@ -696,6 +696,6 @@ jobs:
             linux-appimage-arm64/*.AppImage
             linux-tarball-arm64/*.tar.xz
             windows-exe/*.exe
-            macos-dmg/*.dmg
-            macos-dmg-intel/*.dmg
+            ${{ needs.build-macos.result == 'success' && 'macos-dmg/*.dmg' || '' }}
+            ${{ needs.build-macos.result == 'success' && 'macos-dmg-intel/*.dmg' || '' }}
             ios-ipa/*.ipa
