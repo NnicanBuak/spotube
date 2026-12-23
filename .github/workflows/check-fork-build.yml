@@ -1,0 +1,14 @@
+name: Test fork android-apk
+on:
+  push:
+    branches: [check/android-apk]
+    paths: [.github/workflows/check-fork-build.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    uses: ./.github/workflows/spotube-release-binary.yml
+    with:
+      platform: android
+      release_type: stable
+      dry_run: true
