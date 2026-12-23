@@ -1,0 +1,27 @@
+name: Attach iOS build to first fork release
+on:
+  push:
+    branches: [release/recover-6.2.0-fork.1]
+    paths: [.github/workflows/attach-ios.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51342262682
+          name: ios-ipa
+          path: ipa
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: NnicanBuak/spotube
+        run: |
+          file=ipa/Spotube-ios.ipa
+          unzip -tq "$file"
+          id=$(gh api repos/$GH_REPO/releases --jq '.[]|select(.tag_name=="v6.2.0-fork.1" and .draft)|.id')
+          test -n "$id"
+          gh api --method POST "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=Spotube-ios.ipa" -H "Content-Type: application/octet-stream" --input "$file" --jq .state
