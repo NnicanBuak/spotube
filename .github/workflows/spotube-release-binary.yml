@@ -92,7 +92,7 @@ jobs:
             exit 1
           }
       - name: Validate single platform selection
-        if: ${{ inputs.platform != 'all' && inputs.platform != 'macos' && inputs.release_type != 'nightly' }}
+        if: ${{ inputs.platform != 'all' && inputs.platform != 'macos' && !inputs.dry_run && inputs.release_type != 'nightly' }}
         run: |
           echo "::error::Only macOS can be built separately outside nightly releases"
           exit 1
@@ -123,13 +123,19 @@ jobs:
 
       - name: Configure Android signing
         env:
+          TEST_BUILD: ${{ inputs.dry_run }}
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
           KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
         run: |
           if [[ -z "$KEYSTORE$KEYSTORE_PASSWORD$KEYSTORE_KEY_ALIAS$KEYSTORE_KEY_PASSWORD" ]]; then
-            echo "::warning::No Android signing secrets. The unsigned APK needs signing before installation."
+            if [[ "$TEST_BUILD" == true ]]; then
+              echo "ORG_GRADLE_PROJECT_testApkSigning=true" >> "$GITHUB_ENV"
+              echo "::notice::Using the runner debug key for this test APK only."
+            else
+              echo "::warning::No Android signing secrets. The unsigned APK needs signing before installation."
+            fi
             exit 0
           fi
           : "${KEYSTORE:?}" "${KEYSTORE_PASSWORD:?}" "${KEYSTORE_KEY_ALIAS:?}" "${KEYSTORE_KEY_PASSWORD:?}"
@@ -143,17 +149,29 @@ jobs:
           EOF
 
       - name: Assemble Release
+        shell: bash
         run: |
+          report_failure() {
+            grep -E '^(e: |Execution failed|> |.*error: |.*Exception: )' "$RUNNER_TEMP/assemble.log" |
+              tail -15 | cut -c1-400 | while IFS= read -r line; do
+                echo "::error::${line//%/%25}"
+              done
+          }
+          trap report_failure ERR
+          assemble() {
+            ./gradlew --console=plain "$@" 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          }
           if [ "${{ inputs.release_type }}" = "nightly" ]; then
-            ./gradlew :composeApp:assembleNightlyRelease -Pnightly=true -PbuildNumber=${{ github.run_number }}
+            assemble :composeApp:assembleNightlyRelease -Pnightly=true -PbuildNumber=${{ github.run_number }}
           else
-            ./gradlew :composeApp:assembleStableRelease
+            assemble :composeApp:assembleStableRelease
           fi
 
       - name: Rename APK
         run: |
           APK_FILE=$(find composeApp/build/outputs/apk -path "*elease*" -name "*.apk" -type f | head -1)
           suffix=""
+          if [[ "${ORG_GRADLE_PROJECT_testApkSigning:-}" == true ]]; then suffix="-test"; fi
           if [[ "$APK_FILE" == *-unsigned.apk ]]; then suffix="-unsigned"; fi
           cp "$APK_FILE" "Spotube-android-all-arch$suffix.apk"
 

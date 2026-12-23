@@ -442,7 +442,12 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            val releaseKey = signingConfigs.getByName("release")
+            if (releaseKey.storeFile != null) {
+                signingConfig = releaseKey
+            } else if (providers.gradleProperty("testApkSigning").orNull == "true") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
         getByName("debug") {
             // Debug and release share the application id, so sign both with the release key
