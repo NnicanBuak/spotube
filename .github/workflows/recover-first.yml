@@ -1,0 +1,200 @@
+name: Complete first fork release
+on:
+  push:
+    branches: [release/recover-6.2.0-fork.1]
+    paths: [.github/workflows/recover-first.yml]
+permissions:
+  contents: read
+env:
+  ORG_GRADLE_PROJECT_releaseTag: v6.2.0-fork.1
+  ORG_GRADLE_PROJECT_releaseRun: 1
+  GH_REPO: NnicanBuak/spotube
+  TAG: v6.2.0-fork.1
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51334428071
+          path: packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq .object.sha)" = 07a5ce33b4d36770e3e05c0ee3bbdab4f832f960
+          test "$(find packages -type f -size +0c | wc -l)" -eq 11
+          gh release create "$TAG" --verify-tag --draft --title "Spotube $TAG" --notes "Первый выпуск форка на базе Spotube 6.2.0. Обновлены навигация, шрифт, иконки и отображение текста песен. Перенос интерфейса ещё не завершён. Android — файл -test.apk подписан временным ключом, при смене ключа потребуется переустановка с потерей локальных данных. Файл -unsigned.apk требует собственной подписи. iOS — IPA для самостоятельной подписи." packages/*/*
+  build-macos:
+    name: macOS Desktop (${{ matrix.name }})
+    timeout-minutes: 120
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: apple-silicon
+            os: macos-15
+            artifact: macos-dmg
+          - name: intel
+            os: macos-15-intel
+            artifact: macos-dmg-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 07a5ce33b4d36770e3e05c0ee3bbdab4f832f960
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.99.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Cache GraalVM toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/nucleus/graalvm
+          key: graalvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: graalvm-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Package DMG
+        env:
+          # Nucleus lists GraalVM CE releases via the GitHub API; unauthenticated calls hit the 60/hour limit
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The free Apple silicon runner has 3 cores / 7 GB. With the default 4g Gradle + 3g Kotlin daemons idling,
+        # native-image only gets ~3 GB and spends ~40% of its time in GC (47 min build vs ~15 on Linux).
+        # A single-use daemon with a smaller heap and in-process Kotlin compilation leaves the RAM to it.
+        run: >
+          ./gradlew :composeApp:packageGraalvmDmg
+          --no-daemon
+          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+          -Pkotlin.compiler.execution.strategy=in-process
+          -Pnightly=false
+          -PbuildNumber=1
+
+      - name: Rename macOS artifact
+        run: |
+          DMG_FILE=$(find composeApp/build/compose/binaries/main/graalvm-dmg -maxdepth 1 -name "*.dmg" -type f | head -1)
+          cp "$DMG_FILE" Spotube-macos-${{ matrix.name }}.dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: Spotube-macos-${{ matrix.name }}.dmg
+
+
+
+  build-ios:
+    name: iOS
+    timeout-minutes: 120
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 07a5ce33b4d36770e3e05c0ee3bbdab4f832f960
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@1.99.1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # MobileVLCKit comes from CocoaPods; iosApp/Pods/ is gitignored and the workspace needs it.
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: iosApp/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('iosApp/Podfile.lock') }}
+
+      # Not --deployment: that fails whenever the runner's CocoaPods version differs from the one that
+      # wrote Podfile.lock. A plain install still installs the pod versions pinned in Podfile.lock.
+      - name: Install CocoaPods dependencies
+        # The stamp tells the iosApp scheme's pre-action (scripts/ensure-pods.sh) that pods are fresh,
+        # so the Xcode build doesn't run pod install a second time.
+        run: |
+          pod install --project-directory=iosApp
+          touch iosApp/Pods/.ensure-pods-stamp
+
+      # Unsigned on purpose: there is no Apple developer account in CI. The IPA is meant for sideloading
+      # (AltStore, Sideloadly, ...), which re-signs it with the user's own certificate.
+      # The Gradle build phase inside Xcode reads these as project properties.
+      - name: Read iOS marketing version
+        run: |
+          version=$(./gradlew -q :composeApp:printVersion)
+          echo "IOS_VERSION=${version%%-*}" >> "$GITHUB_ENV"
+
+      - name: Build unsigned app
+        env:
+          ORG_GRADLE_PROJECT_nightly: false
+          ORG_GRADLE_PROJECT_buildNumber: 1
+        run: >
+          xcodebuild
+          -workspace iosApp/iosApp.xcworkspace
+          -scheme iosApp
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build/ios
+          MARKETING_VERSION="$IOS_VERSION"
+          CURRENT_PROJECT_VERSION="1"
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=""
+          DEVELOPMENT_TEAM=""
+          build
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/ios/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -1)
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Spotube-ios.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa
+          path: Spotube-ios.ipa
+
+
+
+  publish:
+    needs: [draft, build-macos, build-ios]
+    if: always() && needs.draft.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: apple
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(apple/*/*.dmg apple/*/*.ipa)
+          if (( ${#files[@]} )); then gh release upload "$TAG" "${files[@]}" --clobber; fi
+          test "$(gh release view "$TAG" --json assets --jq '.assets | length')" -eq 14
+          gh release edit "$TAG" --draft=false --latest
