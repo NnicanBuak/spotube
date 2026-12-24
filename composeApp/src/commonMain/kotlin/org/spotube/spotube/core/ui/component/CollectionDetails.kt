@@ -139,21 +139,23 @@ fun CollectionDetails(
                     }
 
                     MillenniumButton(
-                        modifier = modifier,
+                        modifier = if (isCompact) modifier.height(48.dp) else modifier,
+                        shape = CircleShape,
                         onClick = onPlay,
                         loading = isPlayLoading) {
-                        AppIcon(
+                        if (!isCompact) AppIcon(
                             imageVector = if (isPlaying) Iconsax.IconsaxPauseCircle else Iconsax.IconsaxPlayCircle2,
                             contentDescription = if (isPlaying) stringResource(Res.string.player_pause_content_description) else stringResource(Res.string.player_play_content_description))
                         TextWithShimmer(text = if (isPlaying) stringResource(Res.string.player_pause_content_description) else stringResource(Res.string.player_play_content_description))
                     }
                     MillenniumButton(
-                        modifier = modifier,
+                        modifier = if (isCompact) modifier.height(48.dp) else modifier,
+                        shape = CircleShape,
                         onClick = onShufflePlay,
                         loading = isShuffleLoading,
                         style = MillenniumButtonStyle.Secondary
                     ) {
-                        AppIcon(imageVector = Iconsax.IconsaxShuffle, contentDescription = stringResource(Res.string.collection_details_shuffle_play))
+                        if (!isCompact) AppIcon(imageVector = Iconsax.IconsaxShuffle, contentDescription = stringResource(Res.string.collection_details_shuffle_play))
                         TextWithShimmer(text = stringResource(Res.string.collection_details_shuffle))
                     }
                 }
@@ -297,11 +299,7 @@ fun CollectionDetails(
             }
         }
 
-        MillenniumCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = look.outerPadding),
-            contentPadding = PaddingValues(0.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = look.outerPadding)) {
             if (isCompact) {
                 Column(
                     modifier = Modifier

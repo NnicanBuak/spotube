@@ -40,7 +40,21 @@ import org.spotube.spotube.getPlatform
 import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
 import org.spotube.spotube.core.navigation.NavigationCommands
 import org.spotube.spotube.core.navigation.Routes
-import org.spotube.spotube.core.ui.component.ApplicationMainBar
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.ChevronLeft
+import org.spotube.spotube.core.ui.theming.AppIcon
+import org.spotube.spotube.core.ui.theming.AppTheme
 import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.modules.settings.sections.appearanceSection
 import org.spotube.spotube.modules.settings.sections.cacheSection
@@ -91,14 +105,49 @@ private fun CompactSettingsScreen(settingsViewModel: SettingsViewModel) {
         PaddingValues(top = 16.dp, bottom = 16.dp + shellBottomInset)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ApplicationMainBar(
-            title = {
-                Text(stringResource(Res.string.settings_screen_title))
-            },
-            backButton = false
-        )
-        CompactSettingsContent(
+    val sections = listOf(
+        "plugins" to Res.string.settings_section_plugins,
+        "playback" to Res.string.settings_section_playback,
+        "downloads" to Res.string.settings_section_downloads,
+        "caching" to Res.string.settings_section_caching,
+        "appearance" to Res.string.settings_section_appearance,
+        "language_region" to Res.string.settings_section_language_region,
+        "jam" to Res.string.settings_section_jam,
+        "desktop" to Res.string.settings_section_desktop,
+        "updates" to Res.string.settings_section_updates,
+        "support" to Res.string.settings_section_support,
+    ).filter { it.first != "desktop" || getPlatform().type in listOf(PlatformType.Windows, PlatformType.Linux, PlatformType.MacOS) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val current = sections.find { it.first == selected }
+    fun back() {
+        if (current != null) selected = null else navigatorCommands.pop(Routes.Settings)
+    }
+    NavigationBackHandler(state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = current != null, onBackCompleted = ::back)
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clickable(onClick = ::back), contentAlignment = Alignment.Center) {
+                AppIcon(FeatherIcons.ChevronLeft, "Назад", size = 24.dp)
+            }
+            Text(stringResource(current?.second ?: Res.string.settings_screen_title),
+                style = AppTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        if (current == null) {
+            LazyColumn(contentPadding = contentPadding) {
+                sections.forEach { (key, title) ->
+                    item(key) {
+                        Row(Modifier.fillMaxWidth().clickable { selected = key }
+                            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(title), modifier = Modifier.weight(1f),
+                                style = AppTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            AppIcon(FeatherIcons.ChevronRight, null, size = 20.dp)
+                        }
+                    }
+                }
+            }
+        } else CompactSettingsContent(
+            section = current.first,
             settings = settingsState,
             settingsViewModel = settingsViewModel,
             navigatorCommands = navigatorCommands,
@@ -110,6 +159,7 @@ private fun CompactSettingsScreen(settingsViewModel: SettingsViewModel) {
 
 @Composable
 private fun CompactSettingsContent(
+    section: String,
     settings: UserSettings?,
     settingsViewModel: SettingsViewModel,
     navigatorCommands: NavigationCommands,
@@ -127,39 +177,39 @@ private fun CompactSettingsContent(
                 .widthIn(max = 1280.dp)
                 .align(Alignment.TopCenter),
             contentPadding = contentPadding) {
-            pluginsSection(
+            if (section == "plugins") pluginsSection(
                 navigatorCommands = navigatorCommands)
             if (settings != null) {
-                languageRegionSection(
+                if (section == "language_region") languageRegionSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
-                appearanceSection(
+                if (section == "appearance") appearanceSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel,
                     themesPageNavigation = navigatorCommands)
-                playbackSection(
+                if (section == "playback") playbackSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel,
                     navigatorCommands = navigatorCommands,
                     requestLocalNetworkPermission = requestLocalNetworkPermission)
-                jamSection(
+                if (section == "jam") jamSection(
                     settings = settings,
                     navigationCommands = navigatorCommands)
-                cacheSection(
+                if (section == "caching") cacheSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
-                downloadsSection(
+                if (section == "downloads") downloadsSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
                 if (isDesktopPlatform) {
-                    desktopSection(
+                    if (section == "desktop") desktopSection(
                         settings = settings,
                         settingsViewModel = settingsViewModel)
                 }
-                supportSection(
+                if (section == "support") supportSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
-                updatesSection(
+                if (section == "updates") updatesSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
             }

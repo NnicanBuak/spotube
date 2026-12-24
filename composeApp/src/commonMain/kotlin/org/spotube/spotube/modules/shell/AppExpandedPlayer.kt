@@ -46,7 +46,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 
 import org.spotube.spotube.core.ui.theming.AppTheme
@@ -497,14 +496,27 @@ fun AppExpandedPlayer(
                     PlayerAction(queueIcon, stringResource(Res.string.queue_title), onClick = onQueue)
                 }
                 Box(Modifier.size(side).clip(RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                    var drag by remember(coverModel) { mutableFloatStateOf(0f) }
+                    var drag by remember(currentEntry) { mutableFloatStateOf(0f) }
+                    val index = remember(playerUiState.queue, currentEntry) {
+                        playerUiState.queue.indexOf(currentEntry)
+                    }
+                    if (!showLyrics && index >= 0) {
+                        for (direction in listOf(-1, 1)) {
+                            val neighbor = playerUiState.queue.getOrNull(index + direction) ?: continue
+                            AsyncImage(model = neighbor.artworkModel, contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().offset {
+                                    IntOffset(drag.toInt() + direction * side.roundToPx(), 0)
+                                })
+                        }
+                    }
                     AsyncImage(
                         model = coverModel,
                         onSuccess = { image = it.result.image },
                         contentDescription = if (showLyrics) null else playerUiState.title,
                         modifier = Modifier.fillMaxSize().offset { IntOffset(drag.toInt(), 0) }
                             .then(albumArtModifier).graphicsLayer { alpha = if (showLyrics) 0f else 1f }
-                            .then(if (showLyrics || isJamGuest) Modifier else Modifier.pointerInput(coverModel) {
+                            .then(if (showLyrics || isJamGuest) Modifier else Modifier.pointerInput(currentEntry) {
                                 detectHorizontalDragGestures(
                                     onDragCancel = { drag = 0f },
                                     onDragEnd = {
@@ -575,17 +587,18 @@ fun AppExpandedPlayer(
                             stringResource(Res.string.player_loop_mode_all), enabled = !isJamGuest,
                             selected = playerUiState.loopState != LoopState.NONE, onClick = ::onLoopToggle)
                         Spacer(Modifier.size(44.dp))
+                        Spacer(Modifier.weight(1f))
+                        PlayerAction(Iconsax.IconsaxTextalignLeft, stringResource(Res.string.player_lyrics),
+                            selected = showLyrics) { showLyrics = !showLyrics }
+                        Spacer(Modifier.weight(0.5f))
                         PlayerAction(timerIcon, stringResource(Res.string.player_sleep_timer),
-                            selected = playerOptionsUiState.sleepTimerRemainingMs != null) {
+                            selected = playerOptionsUiState.stopAfterTrack || playerOptionsUiState.sleepTimerRemainingMs != null) {
                             playerOptionsViewModel.showSleepTimerDialog()
                             onSleepTimer()
                         }
+                        Spacer(Modifier.weight(0.5f))
                         PlayerAction(Iconsax.IconsaxShuffle, stringResource(Res.string.player_enable_shuffle_content_description),
                             enabled = !isJamGuest, selected = playerUiState.isShuffling, onClick = ::onShuffleToggle)
-                    }
-                    Box(Modifier.align(Alignment.Center)) {
-                        PlayerAction(Iconsax.IconsaxTextalignLeft, stringResource(Res.string.player_lyrics),
-                            selected = showLyrics) { showLyrics = !showLyrics }
                     }
                 }
             }

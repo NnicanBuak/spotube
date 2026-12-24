@@ -42,6 +42,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -75,6 +79,7 @@ data class PlayerOptionsUiState(
     val isEqualizerOpen: Boolean = false,
     val sleepTimerMinutes: String = "30",
     val sleepTimerRemainingMs: Long? = null,
+    val stopAfterTrack: Boolean = false,
     val trackDetails: PlayerTrackDetails? = null)
 
 class PlayerOptionsViewModel(
@@ -133,10 +138,24 @@ class PlayerOptionsViewModel(
         }
     }
 
+    fun stopAtTrackEnd() {
+        val current = audioPlayerQueue.currentQueueEntryFlow.value ?: return
+        sleepTimerJob?.cancel()
+        _uiState.update { it.copy(stopAfterTrack = true, sleepTimerRemainingMs = null, isSleepTimerDialogOpen = false) }
+        sleepTimerJob = viewModelScope.launch {
+            merge(audioPlayer.completionFlow,
+                audioPlayerQueue.currentQueueEntryFlow.filter { it != current }.map { Unit }
+            ).first()
+            runCatching { audioPlayer.pause() }
+            _uiState.update { it.copy(stopAfterTrack = false) }
+        }
+    }
+
     fun startSleepTimer() {
         val minutes = _uiState.value.sleepTimerMinutes.toLongOrNull()
             ?.takeIf { it in 1..600 } ?: return
         val durationMs = minutes * MILLIS_PER_MINUTE
+        _uiState.update { it.copy(stopAfterTrack = false, isSleepTimerDialogOpen = false) }
 
         sleepTimerJob?.cancel()
         sleepTimerJob = viewModelScope.launch {
@@ -155,7 +174,7 @@ class PlayerOptionsViewModel(
     fun cancelSleepTimer() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
-        _uiState.update { it.copy(sleepTimerRemainingMs = null) }
+        _uiState.update { it.copy(sleepTimerRemainingMs = null, stopAfterTrack = false) }
     }
 
     fun showTrackDetails() {

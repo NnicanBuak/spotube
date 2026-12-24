@@ -351,7 +351,7 @@ object ContentSlots {
         component = "trackList", variant = "card",
         defaults = { b, _ ->
             TrackListCardProps(
-                outerPadding = 8.dp, innerPadding = 12.dp, separatorInset = 8.dp,
+                outerPadding = 0.dp, innerPadding = 0.dp, separatorInset = 0.dp,
                 feedbackPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                 feedbackStyle = b.typography.bodyMedium.copy(color = b.colors.muted),
                 errorColor = b.colors.danger,
@@ -379,11 +379,11 @@ object ContentSlots {
                 titleStyle = t.bodyLarge,
                 leadingSpacing = 10.dp, indexWidth = 30.dp,
                 indexStyle = t.labelMedium.copy(color = c.muted),
-                artworkSize = 44.dp, artworkShape = b.shapes.small,
+                artworkSize = 44.dp, artworkShape = RoundedCornerShape(4.dp),
                 artworkOverlay = Color.Black.copy(alpha = 0.10f),
                 overlayIconSize = 18.dp, overlayIconTint = Color.White,
                 artistSpacing = 6.dp,
-                artistStyle = t.bodySmall.copy(color = c.accent),
+                artistStyle = t.bodySmall.copy(color = c.muted),
                 artistSeparatorStyle = t.bodySmall.copy(color = c.muted),
                 trailingSpacing = 10.dp,
                 albumStyle = t.bodyMedium.copy(color = c.accent),
@@ -467,14 +467,14 @@ object ContentSlots {
             val t = b.typography
             val c = b.colors
             CollectionHeaderProps(
-                outerPadding = 8.dp, padding = 16.dp, compactPadding = 14.dp,
+                outerPadding = 4.dp, padding = 16.dp, compactPadding = 0.dp,
                 spacing = 16.dp, compactSpacing = 12.dp,
                 infoSpacing = 8.dp, compactInfoSpacing = 6.dp,
                 buttonSpacing = 6.dp,
-                artworkSize = 200.dp, compactArtworkSize = 100.dp,
+                artworkSize = 200.dp, compactArtworkSize = 120.dp,
                 artworkShape = RoundedCornerShape(12.dp),
                 placeholderStyle = t.displaySmall.copy(color = c.muted),
-                titleStyle = t.headlineLarge, compactTitleStyle = t.bodyLarge,
+                titleStyle = t.headlineLarge, compactTitleStyle = t.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                 descriptionStyle = t.bodyMedium.copy(color = c.muted),
                 compactDescriptionStyle = t.labelSmall.copy(color = c.muted),
                 ownerStyle = t.labelSmall.copy(color = c.muted),

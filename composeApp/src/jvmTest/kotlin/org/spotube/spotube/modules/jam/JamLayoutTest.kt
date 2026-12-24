@@ -33,6 +33,7 @@ import org.spotube.spotube.modules.shell.AppShellViewModel
 import org.spotube.spotube.modules.shell.FloatingPlayerContent
 import org.spotube.spotube.modules.shell.FloatingPlayerBottomBleed
 import org.spotube.spotube.modules.shell.PlayerUiState
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.modules.shell.AppBottombar
 import org.spotube.spotube.modules.shell.CompactPlayerOverlay
 import org.spotube.millennium.composables.MillenniumTopAppBar
@@ -124,7 +125,9 @@ class JamLayoutTest {
                                     onQueue = {}, onAlternativeSource = {}, onExpandLyrics = {},
                                     floatingPlayer = { modifier ->
                                         FloatingPlayerContent(
-                                            PlayerUiState(),
+                                            PlayerUiState(queue = listOf(
+                                                QueueEntry.LocalTrack("Трек", listOf("Исполнитель"), 180000, null, url = "test")
+                                            )),
                                             modifier = modifier.onGloballyPositioned {
                                                 playerBottom = it.boundsInRoot().bottom
                                             },

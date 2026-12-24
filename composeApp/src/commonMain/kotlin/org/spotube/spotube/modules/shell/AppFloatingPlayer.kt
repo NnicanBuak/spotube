@@ -40,13 +40,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppSlots
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import com.composeunstyled.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import org.spotube.spotube.core.jam.JamRole
+import org.spotube.spotube.core.jam.JamRoomService
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
@@ -79,8 +84,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 
-internal val FloatingPlayerContentHeight = 66.dp
-internal val FloatingPlayerBottomBleed = 16.dp
+internal val FloatingPlayerContentHeight = 64.dp
+internal val FloatingPlayerBottomBleed = 0.dp
 
 // The floating player on small screens that appears above the floating AppBottombar
 //
@@ -119,9 +124,28 @@ fun AppFloatingPlayer(
         }
     }
 
+    val jam = koinInject<JamRoomService>()
+    val displacement = remember(playerUiState.currentQueueEntry) { mutableStateOf(0f) }
     FloatingPlayerContent(
         playerUiState = playerUiState,
-        modifier = modifier,
+        modifier = modifier.offset { IntOffset(displacement.value.toInt(), 0) }
+            .pointerInput(playerUiState.currentQueueEntry) {
+                detectHorizontalDragGestures(
+                    onDragCancel = { displacement.value = 0f },
+                    onDragEnd = {
+                        val dx = displacement.value
+                        displacement.value = 0f
+                        if (jam.role.value != JamRole.Guest && kotlin.math.abs(dx) > size.width * 0.22f) {
+                            scope.launch {
+                                if (dx < 0) audioPlayer.skipToNext() else audioPlayer.skipToPrevious()
+                            }
+                        }
+                    }
+                ) { change, dx ->
+                    change.consume()
+                    displacement.value += dx
+                }
+            },
         onExpand = onExpand,
         albumArtModifier = albumArtModifier,
         onPlayPause = ::onPlayPause,

@@ -214,7 +214,9 @@ fun TrackList(
     var selectedTrackIds by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
 
     val normalizedQuery = remember(filterQuery) { filterQuery.trim().lowercase() }
-    val visibleTracks = remember(tracks, normalizedQuery, sortBy) {
+    var filters by remember { mutableStateOf(TrackFilters()) }
+    var editing by remember { mutableStateOf(false) }
+    val visibleTracks = remember(tracks, normalizedQuery, sortBy, filters) {
         val filtered = if (normalizedQuery.isBlank()) {
             tracks
         } else {
@@ -228,15 +230,16 @@ fun TrackList(
             }
         }
 
+        val matching = if (filters.empty) filtered else filtered.filter(filters::matches)
         when (sortBy) {
-            TrackSortOption.None -> filtered
-            TrackSortOption.Title -> filtered.sortedBy { it.title.lowercase() }
-            TrackSortOption.Artist -> filtered.sortedBy {
+            TrackSortOption.None -> matching
+            TrackSortOption.Title -> matching.sortedBy { it.title.lowercase() }
+            TrackSortOption.Artist -> matching.sortedBy {
                 it.artists.firstOrNull()?.name?.lowercase().orEmpty()
             }
 
-            TrackSortOption.Album -> filtered.sortedBy { it.album?.title?.lowercase() }
-            TrackSortOption.Duration -> filtered.sortedBy { it.durationMs }
+            TrackSortOption.Album -> matching.sortedBy { it.album?.title?.lowercase() }
+            TrackSortOption.Duration -> matching.sortedBy { it.durationMs }
         }
     }
 
@@ -400,7 +403,12 @@ fun TrackList(
         }
     }
 
+    if (editing) TrackFilterSheet(tracks, filters, normalizedQuery, onDismiss = { editing = false }) {
+        filters = it
+        editing = false
+    }
     val filterSortRow: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().background(AppTheme.colors.background)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .heightIn(max = 60.dp),
@@ -518,6 +526,11 @@ fun TrackList(
                 }
             }
         }
+        if (isCompact && !isSelectionMode && tracks.isNotEmpty()) {
+            FilterChips(filters, visibleTracks.size, onClear = { filters = TrackFilters() },
+                onEdit = { editing = true })
+        }
+        }
     }
 
     if (scrollable) {
@@ -534,7 +547,7 @@ fun TrackList(
                   .widthIn(max = 1280.dp)
                   .align(Alignment.TopCenter)
                   .clipToBounds()
-                  .padding(horizontal = if (isCompact) 6.dp else 16.dp)) {
+                  .padding(horizontal = 16.dp)) {
             // Rows are separate lazy items (only on-screen ones are composed, #3200), so the card
             // they sit on is drawn once behind the list, spanning the card's laid-out items.
             MillenniumCard(
@@ -553,7 +566,7 @@ fun TrackList(
                     }
                 }
                 if (!simplified) {
-                    item { Box(Modifier.padding(bottom = 2.dp)) { filterSortRow() } }
+                    stickyHeader { Box(Modifier.padding(bottom = 2.dp)) { filterSortRow() } }
                 }
                 item(key = TrackCardTopKey) {
                     Spacer(Modifier.fillMaxWidth().height(cardLook.outerPadding + cardLook.innerPadding))
@@ -603,7 +616,7 @@ fun TrackList(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isCompact) 6.dp else 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (headerContent != null) {
                 headerContent()

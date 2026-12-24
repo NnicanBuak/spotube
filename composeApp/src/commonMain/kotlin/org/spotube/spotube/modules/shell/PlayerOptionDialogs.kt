@@ -122,13 +122,7 @@ fun PlayerOptionDialogs(viewModel: PlayerOptionsViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (uiState.isSleepTimerDialogOpen) {
-        SleepTimerDialog(
-            minutes = uiState.sleepTimerMinutes,
-            remainingMs = uiState.sleepTimerRemainingMs,
-            onMinutesChange = viewModel::updateSleepTimerMinutes,
-            onStart = viewModel::startSleepTimer,
-            onCancelTimer = viewModel::cancelSleepTimer,
-            onDismiss = viewModel::dismissSleepTimerDialog)
+        SleepTimerSheet(uiState, viewModel)
     }
 
     if (uiState.isEqualizerOpen) {
@@ -139,64 +133,6 @@ fun PlayerOptionDialogs(viewModel: PlayerOptionsViewModel) {
         TrackDetailsDialog(
             details = details,
             onDismiss = viewModel::dismissTrackDetails)
-    }
-}
-
-@Composable
-private fun SleepTimerDialog(
-    minutes: String,
-    remainingMs: Long?,
-    onMinutesChange: (String) -> Unit,
-    onStart: () -> Unit,
-    onCancelTimer: () -> Unit,
-    onDismiss: () -> Unit) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    MillenniumDialog(
-        visible = shown,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.safeDrawingPadding()
-    ) {
-        MillenniumDialogHeader {
-            MillenniumDialogTitle(stringResource(Res.string.player_sleep_timer))
-            MillenniumDialogClose()
-        }
-        MillenniumDialogBody {
-            if (remainingMs != null) {
-                Text(
-                    text = stringResource(Res.string.player_sleep_timer_remaining, formatRemainingTime(remainingMs)),
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colors.primary)
-            } else {
-                Text(
-                    text = stringResource(Res.string.player_sleep_timer_description),
-                    style = AppTheme.typography.bodyMedium)
-            }
-            val minutesState = rememberTextFieldState(minutes)
-            LaunchedEffect(minutesState.text) {
-                onMinutesChange(minutesState.text.toString())
-            }
-            MillenniumTextField(
-                state = minutesState,
-                label = stringResource(Res.string.player_sleep_timer_minutes_label),
-                placeholder = stringResource(Res.string.player_sleep_timer_minutes_placeholder),
-                modifier = Modifier.fillMaxWidth())
-        }
-        MillenniumDialogFooter {
-            if (remainingMs != null) {
-                MillenniumButton(
-                    onClick = onCancelTimer,
-                    style = MillenniumButtonStyle.Quiet) { Text(stringResource(Res.string.player_sleep_timer_cancel)) }
-            }
-            MillenniumButton(
-                onClick = onDismiss,
-                style = MillenniumButtonStyle.Secondary) { Text(stringResource(Res.string.common_close)) }
-            MillenniumButton(
-                onClick = onStart,
-                enabled = minutes.toLongOrNull()?.let { it in 1L..600L } == true) {
-                Text(stringResource(Res.string.player_sleep_timer_start))
-            }
-        }
     }
 }
 

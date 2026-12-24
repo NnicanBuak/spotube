@@ -214,13 +214,15 @@ fun AppShell(
             }
         }) {
         val useSidebar = viewModel.useSidebar()
+        val entries by koinInject<org.spotube.spotube.core.audioplayer.AudioPlayerQueue>().queueFlow.collectAsState()
         val chromeUiState by viewModel.compactChromeUiState.collectAsState()
         val density = LocalDensity.current
         val navigationBarInset = with(density) {
             WindowInsets.navigationBars.getBottom(this).toDp()
         }
         val bottomOverlayInset =
-            viewModel.bottomOverlayInset(useSidebar, navigationBarInset, chromeUiState)
+            viewModel.bottomOverlayInset(useSidebar, navigationBarInset,
+                if (entries.isEmpty()) chromeUiState.copy(hideFloatingPlayer = true) else chromeUiState)
 
         CompositionLocalProvider(
             LocalAppShellBottomInset provides bottomOverlayInset,
@@ -309,6 +311,7 @@ fun AppShell(
                             .appBackground()
                     )
                     CompactPlayerOverlay(
+                        hasQueue = entries.isNotEmpty(),
                         navigator = navigator,
                         navigationState = navigationState,
                         viewModel = viewModel,
@@ -386,6 +389,7 @@ internal fun CompactPlayerOverlay(
     onQueue: () -> Unit,
     onAlternativeSource: () -> Unit,
     onExpandLyrics: () -> Unit,
+    hasQueue: Boolean = true,
     floatingPlayer: @Composable (Modifier) -> Unit = { AppFloatingPlayer(modifier = it) },
     expandedPlayer: @Composable (modifier: Modifier, onCollapse: () -> Unit) -> Unit = { modifier, onCollapse ->
         AppExpandedPlayer(
@@ -469,7 +473,7 @@ internal fun CompactPlayerOverlay(
             state = sheetState,
             modifier = Modifier
                 .fillMaxSize()
-                .zeroSizeUnless(!chromeUiState.hideFloatingPlayer || expandedPlayerVisible)
+                .zeroSizeUnless(hasQueue && (!chromeUiState.hideFloatingPlayer || expandedPlayerVisible))
         ) {
             Sheet(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize()) {

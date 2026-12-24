@@ -95,7 +95,14 @@ internal fun WaveHome(onBrowse: () -> Unit) {
                 }
                 val excluded = blacklist.getTracksSnapshot().map { it.id }.toSet()
                 val artists = blacklist.getArtistsSnapshot().map { it.id }.toSet()
-                val liked = saved.getSavedTracks()?.items.orEmpty()
+                val liked = try {
+                    saved.getSavedTracks()?.items.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (queue.queueFlow.value.isEmpty()) throw e
+                    emptyList()
+                }
                 val recent = queue.queueFlow.value.filterIsInstance<QueueEntry.StreamingTrack>().map { it.track }
                 val seeds = (liked + recent).distinctBy { it.id }.filter { track ->
                     track.id !in excluded && track.artists.none { it.id in artists }
@@ -105,10 +112,15 @@ internal fun WaveHome(onBrowse: () -> Unit) {
                     return@launch
                 }
                 val ids = seeds.take(5).map { it.id }
-                val recommendations = if (mode == 0) emptyList() else {
+                val recommendations = if (mode == 0) emptyList() else try {
                     plugins.selectedMetadataPlugin.value?.use {
                         metadataTrackAPI.recommendationsBasedOnTracks(ids, limit = 30)
                     }.orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (mode == 1) throw e
+                    emptyList()
                 }
                 val known = seeds.map { it.id }.toSet()
                 val fresh = recommendations.filter { track ->
@@ -159,40 +171,50 @@ internal fun WaveHome(onBrowse: () -> Unit) {
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp).height(60.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Spotube", modifier = Modifier.weight(1f), color = Color.White,
-                    style = AppTheme.typography.headlineSmall, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                WaveIcon(Iconsax.IconsaxSetting2, "Настройки") { nav.navigateTo(Routes.Settings) }
-                WaveIcon(Iconsax.IconsaxSearch, "Поиск") { nav.navigateTo(Routes.Search) }
+            WaveLanding(playing, loading, error, ::toggle, { editing = true }, onBrowse,
+                { nav.navigateTo(Routes.Settings) }, { nav.navigateTo(Routes.Search) })
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.WaveLanding(
+    playing: Boolean, loading: Boolean, error: String?,
+    toggle: () -> Unit, onEdit: () -> Unit, onBrowse: () -> Unit,
+    onSettings: () -> Unit, onSearch: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp).height(60.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Spotube", modifier = Modifier.weight(1f), color = Color.White,
+            style = AppTheme.typography.headlineSmall, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        WaveIcon(Iconsax.IconsaxSetting2, "Настройки") { onSettings() }
+        WaveIcon(Iconsax.IconsaxSearch, "Поиск") { onSearch() }
+    }
+    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        Image(painterResource(Res.drawable.wave_art), null,
+            Modifier.fillMaxHeight().widthIn(max = 540.dp).fillMaxWidth(), contentScale = ContentScale.Fit)
+        Box(Modifier.fillMaxWidth().height(140.dp).background(Color.Black.copy(alpha = 0.25f)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.height(60.dp).clip(CircleShape).clickable(enabled = !loading) { toggle() }
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppIcon(if (playing) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
+                    if (playing) "Пауза" else "Запустить радио", size = 29.dp, tint = Color.White)
+                Text(if (loading) "Подбираем…" else "Моя волна", fontSize = 31.sp, lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White, style = AppTheme.typography.headlineLarge)
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Image(painterResource(Res.drawable.wave_art), null,
-                    Modifier.fillMaxHeight().widthIn(max = 540.dp).fillMaxWidth(), contentScale = ContentScale.Fit)
-                Box(Modifier.fillMaxWidth().height(140.dp).background(Color.Black.copy(alpha = 0.25f)))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.height(60.dp).clip(CircleShape).clickable(enabled = !loading) { toggle() }
-                        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AppIcon(if (playing) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
-                            if (playing) "Пауза" else "Запустить радио", size = 29.dp, tint = Color.White)
-                        Text(if (loading) "Подбираем…" else "Моя волна", fontSize = 31.sp, lineHeight = 36.sp,
-                            fontWeight = FontWeight.Bold, color = Color.White, style = AppTheme.typography.headlineLarge)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.clip(CircleShape).background(Color(0xFF29252A)).clickable { editing = true }
-                        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        AppIcon(Iconsax.IconsaxVerticalSetting, null, tint = Color.White, size = 19.dp)
-                        Text("Настроить", style = AppTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
-                error?.let { message ->
-                    Text(message, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                        .background(Color(0xEE151515), RoundedCornerShape(12.dp)).clickable(onClick = onBrowse).padding(12.dp),
-                        style = AppTheme.typography.bodyMedium, color = Color.White)
-                }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.clip(CircleShape).background(Color(0xFF29252A)).clickable { onEdit() }
+                .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                AppIcon(Iconsax.IconsaxVerticalSetting, null, tint = Color.White, size = 19.dp)
+                Text("Настроить", style = AppTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
             }
+        }
+        error?.let { message ->
+            Text(message, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                .background(Color(0xEE151515), RoundedCornerShape(12.dp)).clickable(onClick = onBrowse).padding(12.dp),
+                style = AppTheme.typography.bodyMedium, color = Color.White)
         }
     }
 }

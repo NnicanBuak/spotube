@@ -450,6 +450,10 @@ android {
             }
         }
         getByName("debug") {
+            if (providers.gradleProperty("figmaPreview").orNull == "true") {
+                applicationIdSuffix = ".preview"
+                versionNameSuffix = "-preview"
+            }
             // Debug and release share the application id, so sign both with the release key
             // when it's configured; otherwise one can't be installed over the other.
             // Without local.properties signing (contributors) keep the default debug keystore.
