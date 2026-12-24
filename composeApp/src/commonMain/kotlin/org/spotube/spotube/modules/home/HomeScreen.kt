@@ -106,6 +106,16 @@ import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 
 @Composable
 fun HomeScreen(viewModel: HomeScreenViewModel) {
+    var browse by rememberSaveable { mutableStateOf(false) }
+    if (!browse) {
+        WaveHome(onBrowse = { browse = true })
+        return
+    }
+    androidx.navigationevent.compose.NavigationBackHandler(
+        state = androidx.navigationevent.compose.rememberNavigationEventState(currentInfo = androidx.navigationevent.NavigationEventInfo.None),
+        isBackEnabled = true,
+        onBackCompleted = { browse = false }
+    )
     val navigationCommands = koinInject<NavigationCommands>()
     val openSupport = LocalSupportPrompt.current
     // AppSidebar (which holds the Jam/Devices tabs) only appears at Expanded+; show the
@@ -169,6 +179,9 @@ fun HomeScreen(viewModel: HomeScreenViewModel) {
 
             },
             actions = {
+                MillenniumIconButton(onClick = { browse = false }, style = MillenniumIconButtonStyle.Quiet) {
+                    AppIcon(Iconsax.IconsaxSoundTwotone, contentDescription = "Моя волна")
+                }
                 if (isSmallScreen) {
                     MillenniumIconButton(
                         onClick = { navigationCommands.navigateTo(Routes.Devices) },

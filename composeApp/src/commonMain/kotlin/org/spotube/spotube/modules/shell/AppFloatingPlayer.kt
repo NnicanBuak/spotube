@@ -48,6 +48,11 @@ import org.spotube.spotube.core.ui.theming.engine.AppState
 import com.composeunstyled.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +79,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 
-internal val FloatingPlayerContentHeight = 64.dp
+internal val FloatingPlayerContentHeight = 66.dp
 internal val FloatingPlayerBottomBleed = 16.dp
 
 // The floating player on small screens that appears above the floating AppBottombar
@@ -143,18 +148,16 @@ internal fun FloatingPlayerContent(
     val art = AppComponents.slot(AppSlots.FloatingPlayerArtwork)[AppState.Default]
     val info = AppComponents.slot(AppSlots.FloatingPlayerInfo)[AppState.Default]
 
+    if (playerUiState.queue.isEmpty()) return
+    val artwork = remember(coverModel) { mutableStateOf<coil3.Image?>(null) }
+    val tint = rememberCoverColor(coverModel, artwork.value)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(FloatingPlayerContentHeight + FloatingPlayerBottomBleed)
-            .padding(horizontal = root.horizontalMargin)
-            .millenniumSurface(
-                background = root.background,
-                shape = root.shape,
-                borderColor = root.borderColor,
-                borderWidth = root.borderWidth,
-                shadowElevation = root.shadowElevation,
-            )
+            .height(FloatingPlayerContentHeight)
+            .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.28f))
             .then(
                 if (onExpand != null) {
                     Modifier.clickable(
@@ -167,40 +170,28 @@ internal fun FloatingPlayerContent(
                 }
             )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                // Only the surface extends beneath the navigation bar, not the controls.
-                .padding(bottom = FloatingPlayerBottomBleed)
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 9.dp)
+            .fillMaxWidth(playerUiState.progress.coerceIn(0f, 1f)).height(2.dp).background(Color.White))
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            MillenniumProgress(
-                progress = playerUiState.progress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(root.progressHeight)
-            )
-            Spacer(modifier = Modifier.height(root.progressSpacing))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(root.contentPadding),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(art.size)
+                            .size(44.dp)
                             .then(albumArtModifier)
-                            .clip(art.shape)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(art.background),
                         contentAlignment = Alignment.Center
                     ) {
                         if (coverModel != null) AsyncImage(
                             model = coverModel,
+                            onSuccess = { artwork.value = it.result.image },
                             contentDescription = playerUiState.title,
                             modifier = Modifier
                                 .fillMaxSize(),
@@ -211,16 +202,16 @@ internal fun FloatingPlayerContent(
                             tint = art.placeholderTint, modifier = Modifier.size(art.placeholderSize)
                         )
                     }
-                    Column(modifier = Modifier.padding(start = art.spacing)) {
+                    Column(modifier = Modifier.padding(start = 10.dp)) {
                         Text(
                             text = if (playerUiState.queue.isEmpty()) stringResource(Res.string.player_nothing_playing) else playerUiState.title,
-                            style = info.titleStyle,
+                            style = info.titleStyle.copy(color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (playerUiState.queue.isNotEmpty()) Text(
                             text = playerUiState.artists,
-                            style = info.subtitleStyle,
+                            style = info.subtitleStyle.copy(color = Color.White.copy(alpha = 0.76f), fontSize = 12.sp, lineHeight = 15.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -229,11 +220,11 @@ internal fun FloatingPlayerContent(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     heartButton()
-                    Spacer(modifier = Modifier.size(root.controlsSpacing))
+
                     MillenniumIconButton(
                         onClick = onPlayPause,
                         enabled = playerUiState.queue.isNotEmpty(),
-                        style = MillenniumIconButtonStyle.Secondary
+                        style = MillenniumIconButtonStyle.Quiet
                     ) {
                         AppIcon(
                             if (playerUiState.isPlaying) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
@@ -241,7 +232,6 @@ internal fun FloatingPlayerContent(
                         )
                     }
                 }
-            }
         }
     }
 }

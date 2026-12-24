@@ -66,10 +66,10 @@ fun PlayerHeartButton(
         onClick = { currentTrackId?.let { savedTracksViewModel.toggleSavedTrack(it, isLiked) } },
         enabled = isSavedTrackState is SavedState.Success,
         loading = currentTrackId != null && currentTrackId in pendingSavedTrackIds,
-        style = MillenniumIconButtonStyle.Secondary) {
+        style = MillenniumIconButtonStyle.Quiet) {
         AppIcon(
-            imageVector = if (isLiked) Iconsax.IconsaxHeart2 else Iconsax.IconsaxHeart,
+            imageVector = if (isLiked) org.spotube.spotube.core.ui.theming.engine.filledHeart else Iconsax.IconsaxHeart,
             contentDescription = stringResource(if (isLiked) Res.string.player_unlike_content_description else Res.string.player_like_content_description),
-            tint = if (isLiked) AppTheme.colors.primary else AppTheme.colors.onSurfaceVariant)
+            tint = androidx.compose.ui.graphics.Color.White)
     }
 }

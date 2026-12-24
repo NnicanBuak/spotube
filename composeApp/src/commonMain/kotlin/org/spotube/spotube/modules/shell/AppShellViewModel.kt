@@ -49,7 +49,7 @@ data class CompactChromeUiState(
 
 class AppShellViewModel : ViewModel() {
     val sidebarMinWidth = 840.dp
-    val bottomBarHeight = 80.dp
+    val bottomBarHeight = 68.dp
     // The background bleed overlaps the bottom bar and is not part of the peek height.
     val floatingPlayerHeight = FloatingPlayerContentHeight
     val largePlayerInset = 100.dp

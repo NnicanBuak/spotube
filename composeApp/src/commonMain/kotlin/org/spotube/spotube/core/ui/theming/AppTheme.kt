@@ -39,11 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import org.jetbrains.compose.resources.Font
 import org.spotube.spotube.core.ui.theming.engine.phosphorIcons
 import spotube.composeapp.generated.resources.Res
-import spotube.composeapp.generated.resources.manrope_400
-import spotube.composeapp.generated.resources.manrope_500
-import spotube.composeapp.generated.resources.manrope_600
-import spotube.composeapp.generated.resources.manrope_700
-import spotube.composeapp.generated.resources.manrope_800
+import spotube.composeapp.generated.resources.roboto_400
+import spotube.composeapp.generated.resources.roboto_500
+import spotube.composeapp.generated.resources.roboto_600
+import spotube.composeapp.generated.resources.roboto_700
+import spotube.composeapp.generated.resources.roboto_800
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -188,21 +188,21 @@ private fun style(
 @Composable
 private fun CompiledTheme.withAppResources(dark: Boolean): CompiledTheme {
     val family = FontFamily(
-        Font(Res.font.manrope_400, FontWeight(400)),
-        Font(Res.font.manrope_500, FontWeight(500)),
-        Font(Res.font.manrope_600, FontWeight(600)),
-        Font(Res.font.manrope_700, FontWeight(700)),
-        Font(Res.font.manrope_800, FontWeight(800)),
+        Font(Res.font.roboto_400, FontWeight(400)),
+        Font(Res.font.roboto_500, FontWeight(500)),
+        Font(Res.font.roboto_600, FontWeight(600)),
+        Font(Res.font.roboto_700, FontWeight(700)),
+        Font(Res.font.roboto_800, FontWeight(800)),
     )
     return remember(this, family, dark) {
         val problems = linkedSetOf<String>()
         val doc = parseThemeDocument(
-            """{"schema":"1.3.0","id":"spotube","name":"Spotube","tokens":{"type":{"family":"Manrope"}}}""",
+            """{"schema":"1.3.0","id":"spotube","name":"Spotube","tokens":{"app":{"background":"#000000","panel":"#101010","bevel":"#181818"},"color":{"background":"#000000","surface":"#101010","raised":"#181818","inset":"#151515","text":"#FFFFFF","muted":"#A5A5A5","border":"#282828","highlight":"#303030","accent":"#FFFFFF","accentTop":"#FFFFFF","accentBottom":"#EEEEEE","onAccent":"#000000"},"type":{"family":"Roboto"}}}""",
             problems
         )
         compileTheme(
             doc = doc,
-            assets = ThemeAssets(fontFamilies = mapOf("Manrope" to family), icons = phosphorIcons),
+            assets = ThemeAssets(fontFamilies = mapOf("Roboto" to family), icons = phosphorIcons),
             env = ThemeEnv(dark = dark, compact = false),
             baseColors = colors,
             baseComponents = components,
@@ -313,7 +313,7 @@ fun SpotubeTheme(
     liveContext: Map<String, Any?> = emptyMap(),
     content: @Composable () -> Unit
 ) {
-    val isDarkTheme = when (settings.theme) {
+    val isDarkTheme = if (precompiled.loaded == null) true else when (settings.theme) {
         Theme.LIGHT -> false
         Theme.DARK -> true
         Theme.SYSTEM -> isSystemDarkTheme()

@@ -606,16 +606,7 @@ private fun SearchTabs(
     ) {
         items(types) { type ->
             val isSelected = selectedType == type
-            MillenniumButton(
-                onClick = { onTabSelected(type) },
-                style = if (isSelected) {
-                    MillenniumButtonStyle.Primary
-                } else {
-                    MillenniumButtonStyle.Secondary
-                }
-            ) {
-                Text(type.tabTitle())
-            }
+            org.spotube.spotube.modules.home.MusicChip(type.tabTitle(), isSelected) { onTabSelected(type) }
         }
     }
 }

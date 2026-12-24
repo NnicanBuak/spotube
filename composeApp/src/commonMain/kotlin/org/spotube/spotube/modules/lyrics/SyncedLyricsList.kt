@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -155,7 +156,7 @@ private fun ImmersiveLyricLine(
         else -> 0.32f
     }
     val alpha by animateFloatAsState(targetAlpha, tween(300))
-    val scale by animateFloatAsState(if (isCurrent) 1f else 0.9f, tween(300))
+
     val color by animateColorAsState(line.textStyle.color, tween(300))
     val hoverBackground by animateColorAsState(
         if (hovered && !isCurrent) colors.accent.copy(alpha = 0.10f) else Color.Transparent
@@ -166,8 +167,6 @@ private fun ImmersiveLyricLine(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
                 this.alpha = if (hovered) maxOf(alpha, 0.85f) else alpha
             }
             .clip(line.shape)
@@ -176,8 +175,10 @@ private fun ImmersiveLyricLine(
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(line.padding),
-        style = line.textStyle.copy(color = color),
-        textAlign = TextAlign.Center
+        style = line.textStyle.copy(color = color, fontSize = if (isCurrent) 31.sp else 23.sp,
+            lineHeight = if (isCurrent) 36.sp else 29.sp,
+            fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold),
+        textAlign = TextAlign.Start
     )
 }
 

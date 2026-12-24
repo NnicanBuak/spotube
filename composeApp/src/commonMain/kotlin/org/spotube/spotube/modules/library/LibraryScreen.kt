@@ -172,6 +172,10 @@ fun LibraryScreen(libraryState: LibraryState = koinInject()) {
                 )
                 if (!expandedDesktop) {
                     LibraryTabs(state, libraryState::onTabSelected)
+                    if (!state.searchMode && state.currentTab in listOf(LibraryTab.Playlists, LibraryTab.Albums)) {
+                        LibraryFilterField(state.searchState, state.currentTab.filterPlaceholder,
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    }
                 }
             }
         }
@@ -203,18 +207,14 @@ fun LibraryScreen(libraryState: LibraryState = koinInject()) {
 @Composable
 private fun LibraryTabs(state: LibraryToolbarUiState, onTabSelected: (LibraryTab) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         items(LibraryTab.entries) { tab ->
-            MillenniumButton(
-                onClick = { onTabSelected(tab) },
-                padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                minSize = DpSize(48.dp, 40.dp),
-                textStyle = AppTheme.typography.labelLarge,
-                style = if (state.currentTab == tab) MillenniumButtonStyle.Primary else MillenniumButtonStyle.Secondary
-            ) { Text(stringResource(tab.titleResource), maxLines = 1) }
+            org.spotube.spotube.modules.home.MusicChip(stringResource(tab.titleResource), state.currentTab == tab) {
+                onTabSelected(tab)
+            }
         }
     }
 }
@@ -402,7 +402,7 @@ private fun LibraryFilterField(
     MillenniumTextField(
         state = state,
         placeholder = stringResource(placeholder),
-        minimumHeight = 36.dp,
+        minimumHeight = 44.dp,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         modifier = modifier.padding(vertical = 4.dp).focusRequester(focusRequester)
     )

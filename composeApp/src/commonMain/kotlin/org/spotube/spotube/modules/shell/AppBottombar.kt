@@ -17,7 +17,13 @@
 
 package org.spotube.spotube.modules.shell
 
-import com.composeunstyled.LocalTextStyle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.spotube.millennium.composables.MillenniumBottomNavigationBar
 import org.spotube.millennium.composables.MillenniumBottomNavigationItem
@@ -39,30 +45,21 @@ fun AppBottombar(
     modifier: Modifier = Modifier,
     libraryBadge: @Composable () -> Unit = { DownloadBadgeIndicator() }
 ) {
-    MillenniumBottomNavigationBar(modifier = modifier) {
-        bottombarTabs.filterIsInstance<NavigationItem.Tab<*>>()
-            .forEach { tab ->
+    Column(modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding()) {
+        Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(Color(0xFF1C1C1C)))
+        Row(Modifier.fillMaxWidth().height(67.dp).selectableGroup()) {
+            bottombarTabs.filterIsInstance<NavigationItem.Tab<*>>().forEach { tab ->
                 val selected = navigationState.topLevelRoute == tab.route
-                val title = stringResource(tab.title)
-                MillenniumBottomNavigationItem(
-                    selected = selected,
-                    onClick = { navigator.navigate(tab.route) },
-                    contentDescription = title,
-                    icon = {
-                        AppIcon(
-                            imageVector = tab.icon,
-                            size = 26.dp,
-                            contentDescription = null,
-                            tint = LocalTextStyle.current.color
-                        )
-                    },
-                    label = null,
-                    badge = if (tab.route == Routes.Library) {
-                        libraryBadge
-                    } else {
-                        null
+                Box(Modifier.weight(1f).fillMaxHeight().selectable(selected, role = Role.Tab) {
+                    navigator.navigate(tab.route)
+                }, contentAlignment = Alignment.Center) {
+                    Box {
+                        AppIcon(tab.icon, stringResource(tab.title), size = 26.dp,
+                            tint = if (selected) Color.White else Color(0xFF969696))
+                        if (tab.route == Routes.Library) Box(Modifier.align(Alignment.TopEnd)) { libraryBadge() }
                     }
-                )
+                }
             }
+        }
     }
 }
